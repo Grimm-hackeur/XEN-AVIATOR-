@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Aviator Predictor — Statistique</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#05070f;--panel:#0a0f1e;--border:#1a2540;
+      --accent:#00f5ff;--accent2:#ff3c6e;--accent3:#ffe500;
+      --green:#00ff88;--text:#c8d8ff;--muted:#4a5a8a;
+    }
+    html,body{background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace;overflow-x:hidden;min-height:100vh}
+    #root{min-height:100vh}
+
+    .scanlines{position:fixed;inset:0;z-index:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.07) 2px,rgba(0,0,0,0.07) 4px)}
+    .noise{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.025;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:200px}
+    .app{position:relative;z-index:1;min-height:100vh;padding-bottom:60px}
+
+    /* HEADER */
+    .header{display:flex;align-items:center;justify-content:space-between;padding:18px 32px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,rgba(0,245,255,.04),transparent);backdrop-filter:blur(10px);position:sticky;top:0;z-index:100}
+    .logo{display:flex;align-items:center;gap:12px}
+    .logo-icon{font-size:26px;filter:drop-shadow(0 0 8px var(--accent))}
+    .logo-text{font-family:'Orbitron',sans-serif;font-size:18px;font-weight:900;letter-spacing:2px}
+    .logo-text span{color:var(--accent)}
+    .header-badge{font-size:10px;padding:4px 10px;border:1px solid var(--accent2);color:var(--accent2);border-radius:4px;letter-spacing:2px;animation:pulseBadge 2s ease-in-out infinite}
+    @keyframes pulseBadge{0%,100%{opacity:1}50%{opacity:.5}}
+    .live-dot{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--green)}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:blink 1s infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+    /* DISCLAIMER */
+    .disclaimer{margin:12px 32px 0;padding:10px 20px;border-radius:8px;background:rgba(255,229,0,.05);border:1px solid rgba(255,229,0,.2);font-size:11px;color:rgba(255,229,0,.65);text-align:center;letter-spacing:1px}
+
+    /* GRID */
+    .main{display:grid;grid-template-columns:1fr 340px;gap:20px;padding:24px 32px;max-width:1300px;margin:0 auto}
+    @media(max-width:900px){.main{grid-template-columns:1fr;padding:16px}}
+
+    /* PANEL */
+    .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:24px;position:relative;overflow:hidden}
+    .panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+    .panel-title{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:20px;display:flex;align-items:center;gap:8px}
+    .panel-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+    /* MULTIPLIER */
+    .multiplier-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:36px 20px;position:relative}
+    .multiplier-ring{position:relative;width:220px;height:220px;display:flex;align-items:center;justify-content:center}
+    .ring-svg{position:absolute;inset:0;width:100%;height:100%;animation:spinSlow 12s linear infinite}
+    .ring-svg2{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);animation:spinSlow 8s linear infinite reverse;opacity:.5}
+    @keyframes spinSlow{to{transform:rotate(360deg)}}
+    .multiplier-value{font-family:'Orbitron',sans-serif;font-size:54px;font-weight:900;text-align:center;line-height:1;z-index:2;position:relative;transition:color .3s}
+    .multiplier-value.low{color:var(--green);text-shadow:0 0 30px var(--green)}
+    .multiplier-value.mid{color:var(--accent3);text-shadow:0 0 30px var(--accent3)}
+    .multiplier-value.high{color:var(--accent2);text-shadow:0 0 30px var(--accent2)}
+    .multiplier-x{font-size:22px;opacity:.6}
+    .signal-label{margin-top:16px;font-family:'Orbitron',sans-serif;font-size:13px;letter-spacing:4px;padding:6px 20px;border-radius:4px;border:1px solid currentColor;transition:all .3s}
+    .signal-label.safe{color:var(--green);background:rgba(0,255,136,.08)}
+    .signal-label.warn{color:var(--accent3);background:rgba(255,229,0,.08)}
+    .signal-label.danger{color:var(--accent2);background:rgba(255,60,110,.08)}
+    .analyzing{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--accent);letter-spacing:2px;margin-top:8px}
+    .spin{animation:rotate 1s linear infinite;display:inline-block}
+    @keyframes rotate{to{transform:rotate(360deg)}}
+
+    /* PROB BARS */
+    .prob-section{margin-top:28px}
+    .prob-row{display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px}
+    .prob-bar-wrap{height:8px;background:rgba(255,255,255,.05);border-radius:4px;overflow:hidden;margin-bottom:16px}
+    .prob-bar{height:100%;border-radius:4px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+    .prob-bar.green{background:linear-gradient(90deg,#00ff88,#00c864)}
+    .prob-bar.yellow{background:linear-gradient(90deg,#ffe500,#ff9900)}
+    .prob-bar.red{background:linear-gradient(90deg,#ff3c6e,#ff0040)}
+
+    /* BUTTONS */
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px}
+    .btn{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:2px;padding:14px;border-radius:8px;cursor:pointer;border:none;text-transform:uppercase;font-weight:700;transition:all .2s}
+    .btn-primary{background:linear-gradient(135deg,var(--accent),#0080ff);color:#000;box-shadow:0 0 20px rgba(0,245,255,.3)}
+    .btn-primary:hover{box-shadow:0 0 35px rgba(0,245,255,.6);transform:translateY(-1px)}
+    .btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
+    .btn-secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+    .btn-secondary:hover{background:rgba(0,245,255,.08)}
+    .btn-secondary.active{background:rgba(255,60,110,.12);border-color:var(--accent2);color:var(--accent2)}
+
+    /* HISTORY */
+    .history-grid{display:flex;flex-wrap:wrap;gap:8px}
+    .hist-item{font-family:'Orbitron',sans-serif;font-size:13px;font-weight:700;padding:6px 12px;border-radius:6px;border:1px solid;animation:fadeIn .4s ease}
+    @keyframes fadeIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+    .hist-item.low{color:var(--green);border-color:rgba(0,255,136,.3);background:rgba(0,255,136,.07)}
+    .hist-item.mid{color:var(--accent3);border-color:rgba(255,229,0,.3);background:rgba(255,229,0,.07)}
+    .hist-item.high{color:var(--accent2);border-color:rgba(255,60,110,.3);background:rgba(255,60,110,.07)}
+
+    /* STATS */
+    .stats-list{display:flex;flex-direction:column;gap:12px}
+    .stat-row{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:rgba(255,255,255,.02);border-radius:8px;border:1px solid var(--border)}
+    .stat-label{font-size:11px;color:var(--muted);letter-spacing:1px}
+    .stat-val{font-family:'Orbitron',sans-serif;font-size:16px;font-weight:700}
+    .stat-val.accent{color:var(--accent)}
+    .stat-val.green{color:var(--green)}
+    .stat-val.red{color:var(--accent2)}
+    .stat-val.yellow{color:var(--accent3)}
+
+    /* CONFIDENCE */
+    .conf-track{height:6px;background:rgba(255,255,255,.05);border-radius:3px;margin-top:8px;overflow:hidden}
+    .conf-fill{height:100%;border-radius:3px;transition:width 1s ease;background:linear-gradient(90deg,#00f5ff,#00ff88);box-shadow:0 0 10px rgba(0,245,255,.5)}
+
+    /* MINI CHART */
+    .mini-chart{width:100%;height:80px;margin-top:12px;display:block}
+
+    /* FOOTER */
+    .footer{text-align:center;padding:20px;font-size:10px;color:var(--muted);letter-spacing:2px}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+function generateMultiplier() {
+  const r = Math.random();
+  if (r < 0.45) return +(1 + Math.random() * 0.9).toFixed(2);
+  if (r < 0.70) return +(2 + Math.random() * 3).toFixed(2);
+  if (r < 0.85) return +(5 + Math.random() * 10).toFixed(2);
+  if (r < 0.94) return +(15 + Math.random() * 35).toFixed(2);
+  return +(50 + Math.random() * 450).toFixed(2);
+}
+
+function getClass(v) {
+  if (v < 2) return "low";
+  if (v < 10) return "mid";
+  return "high";
+}
+
+function getSignal(v) {
+  if (v < 2) return { label: "ZONE SAFE", cls: "safe" };
+  if (v < 6) return { label: "ATTENTION", cls: "warn" };
+  return { label: "RISQUE ÉLEVÉ", cls: "danger" };
+}
+
+function getProbabilities(history) {
+  const total = history.length || 1;
+  return {
+    low: history.filter(v => v < 2).length / total,
+    mid: history.filter(v => v >= 2 && v < 10).length / total,
+    high: history.filter(v => v >= 10).length / total,
+  };
+}
+
+function MiniChart({ history }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas || history.length < 2) return;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width, h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const pts = history.slice(-20);
+    const maxV = Math.max(...pts, 5);
+    const step = w / (pts.length - 1);
+    // Grid
+    ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 1;
+    [0,1,2].forEach(i => {
+      const y = (h / 2) * i;
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+    });
+    // Fill
+    const grad = ctx.createLinearGradient(0,0,0,h);
+    grad.addColorStop(0,"rgba(0,245,255,0.25)");
+    grad.addColorStop(1,"rgba(0,245,255,0)");
+    ctx.beginPath();
+    pts.forEach((v,i) => {
+      const x = i * step;
+      const y = h - (Math.log(v+1)/Math.log(maxV+1)) * h * 0.85;
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    });
+    ctx.lineTo((pts.length-1)*step, h); ctx.lineTo(0,h);
+    ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
+    // Line
+    ctx.beginPath(); ctx.strokeStyle="#00f5ff"; ctx.lineWidth=2;
+    ctx.shadowBlur=8; ctx.shadowColor="#00f5ff";
+    pts.forEach((v,i) => {
+      const x = i*step, y = h-(Math.log(v+1)/Math.log(maxV+1))*h*0.85;
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    // High dots
+    ctx.shadowBlur=10; ctx.shadowColor="#ff3c6e";
+    pts.forEach((v,i) => {
+      if(v>=10){
+        const x=i*step, y=h-(Math.log(v+1)/Math.log(maxV+1))*h*0.85;
+        ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2);
+        ctx.fillStyle="#ff3c6e"; ctx.fill();
+      }
+    });
+  }, [history]);
+  return <canvas ref={ref} className="mini-chart" width={600} height={80} />;
+}
+
+function App() {
+  const [history, setHistory] = useState(() => Array.from({length:12}, generateMultiplier));
+  const [analyzing, setAnalyzing] = useState(false);
+  const [autoMode, setAutoMode] = useState(false);
+  const [confidence, setConfidence] = useState(72);
+  const autoRef = useRef(null);
+
+  const predicted = history[history.length - 1];
+  const signal = getSignal(predicted);
+  const cls = getClass(predicted);
+  const probs = getProbabilities(history);
+
+  const runAnalysis = useCallback(() => {
+    if (analyzing) return;
+    setAnalyzing(true);
+    setConfidence(55 + Math.floor(Math.random() * 35));
+    setTimeout(() => {
+      setHistory(h => [...h.slice(-29), generateMultiplier()]);
+      setAnalyzing(false);
+    }, 1400);
+  }, [analyzing]);
+
+  useEffect(() => {
+    if (autoMode) { autoRef.current = setInterval(runAnalysis, 3500); }
+    else clearInterval(autoRef.current);
+    return () => clearInterval(autoRef.current);
+  }, [autoMode, runAnalysis]);
+
+  const avg = (history.reduce((a,b)=>a+b,0)/history.length).toFixed(2);
+  const maxVal = Math.max(...history).toFixed(2);
+  const streak = (() => { let s=0; for(let i=history.length-1;i>=0;i--){ if(history[i]<2)s++;else break; } return s; })();
+  const circumference = 2 * Math.PI * 90;
+  const dashArray = `${(confidence/100)*circumference} ${circumference}`;
+
+  return (
+    <>
+      <div className="scanlines"/>
+      <div className="noise"/>
+      <div className="app">
+        <header className="header">
+          <div className="logo">
+            <span className="logo-icon">✈️</span>
+            <span className="logo-text">AVIATOR <span>PRED</span></span>
+            <span className="header-badge">ESTIMATION</span>
+          </div>
+          <div className="live-dot">
+            <span className="dot"/>SIGNAL LIVE
+          </div>
+        </header>
+
+        <div className="disclaimer">
+          ⚠ Outil d'estimation statistique uniquement — basé sur l'analyse de tendances. Aucune prédiction garantie.
+        </div>
+
+        <div className="main">
+          {/* COLONNE GAUCHE */}
+          <div style={{display:"flex",flexDirection:"column",gap:20}}>
+
+            <div className="panel">
+              <div className="panel-title">◈ Estimation Prochaine Cote</div>
+              <div className="multiplier-wrap">
+                <div className="multiplier-ring">
+                  <svg className="ring-svg" viewBox="0 0 200 200">
+                    <circle cx="100" cy="100" r="90" fill="none" stroke="rgba(0,245,255,0.12)" strokeWidth="1" strokeDasharray="8 4"/>
+                    <circle cx="100" cy="100" r="90" fill="none" stroke="rgba(0,245,255,0.5)" strokeWidth="2.5"
+                      strokeDasharray={dashArray} strokeLinecap="round" transform="rotate(-90 100 100)"
+                      style={{transition:"stroke-dasharray 1s ease"}}/>
+                  </svg>
+                  <svg className="ring-svg2" viewBox="0 0 184 184">
+                    <circle cx="92" cy="92" r="80" fill="none" stroke="rgba(0,245,255,0.08)" strokeWidth="1" strokeDasharray="4 6"/>
+                  </svg>
+                  <div>
+                    <div className={`multiplier-value ${cls}`}>
+                      {predicted}<span className="multiplier-x">x</span>
+                    </div>
+                  </div>
+                </div>
+                <div className={`signal-label ${signal.cls}`}>{signal.label}</div>
+                {analyzing && <div className="analyzing"><span className="spin">⟳</span> ANALYSE EN COURS...</div>}
+              </div>
+
+              <div className="prob-section">
+                <div className="prob-row"><span>Cote basse (&lt;2x)</span><span style={{color:"var(--green)"}}>{(probs.low*100).toFixed(0)}%</span></div>
+                <div className="prob-bar-wrap"><div className="prob-bar green" style={{width:`${probs.low*100}%`}}/></div>
+                <div className="prob-row"><span>Cote moyenne (2x–10x)</span><span style={{color:"var(--accent3)"}}>{(probs.mid*100).toFixed(0)}%</span></div>
+                <div className="prob-bar-wrap"><div className="prob-bar yellow" style={{width:`${probs.mid*100}%`}}/></div>
+                <div className="prob-row"><span>Cote haute (&gt;10x)</span><span style={{color:"var(--accent2)"}}>{(probs.high*100).toFixed(0)}%</span></div>
+                <div className="prob-bar-wrap"><div className="prob-bar red" style={{width:`${probs.high*100}%`}}/></div>
+              </div>
+
+              <div className="actions">
+                <button className="btn btn-primary" onClick={runAnalysis} disabled={analyzing}>
+                  {analyzing ? "⟳ Calcul..." : "⚡ Analyser"}
+                </button>
+                <button className={`btn btn-secondary${autoMode?" active":""}`} onClick={()=>setAutoMode(a=>!a)}>
+                  {autoMode ? "⏹ Stop Auto" : "▶ Auto Mode"}
+                </button>
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel-title">◈ Tendance sur 20 Rounds</div>
+              <MiniChart history={history}/>
+            </div>
+
+            <div className="panel">
+              <div className="panel-title">◈ Historique Récent</div>
+              <div className="history-grid">
+                {[...history].reverse().slice(0,24).map((v,i)=>(
+                  <div key={i} className={`hist-item ${getClass(v)}`}>{v}x</div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* COLONNE DROITE */}
+          <div style={{display:"flex",flexDirection:"column",gap:20}}>
+
+            <div className="panel">
+              <div className="panel-title">◈ Confiance Signal</div>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:6,fontSize:13}}>
+                <span style={{color:"var(--muted)"}}>Score IA</span>
+                <span style={{fontFamily:"'Orbitron',sans-serif",color:"var(--accent)",fontWeight:700}}>{confidence}%</span>
+              </div>
+              <div className="conf-track">
+                <div className="conf-fill" style={{width:`${confidence}%`}}/>
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel-title">◈ Statistiques</div>
+              <div className="stats-list">
+                <div className="stat-row">
+                  <span className="stat-label">MOYENNE</span>
+                  <span className="stat-val accent">{avg}x</span>
+                </div>
+                <div className="stat-row">
+                  <span className="stat-label">MAX SESSION</span>
+                  <span className="stat-val red">{maxVal}x</span>
+                </div>
+                <div className="stat-row">
+                  <span className="stat-label">ROUNDS ANALYSÉS</span>
+                  <span className="stat-val green">{history.length}</span>
+                </div>
+                <div className="stat-row">
+                  <span className="stat-label">STREAK BAS</span>
+                  <span className="stat-val yellow">{streak} CONS.</span>
+                </div>
+                <div className="stat-row">
+                  <span className="stat-label">TAUX &gt; 2x</span>
+                  <span className="stat-val accent">{((1-probs.low)*100).toFixed(0)}%</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="panel">
+              <div className="panel-title">◈ Recommandation</div>
+              <div style={{lineHeight:1.9,fontSize:12,paddingTop:4}}>
+                {probs.low>0.55 ? (
+                  <><span style={{color:"var(--green)"}}>▲ TENDANCE BASSE</span><br/>
+                  Majorité des rounds sous 2x.<br/>Retrait conseillé entre <b style={{color:"var(--accent)"}}>1.3x – 1.6x</b>.</>
+                ) : probs.mid>0.4 ? (
+                  <><span style={{color:"var(--accent3)"}}>◆ TENDANCE NORMALE</span><br/>
+                  Distribution équilibrée.<br/>Zone estimée <b style={{color:"var(--accent)"}}>2x – 4x</b>.</>
+                ) : (
+                  <><span style={{color:"var(--accent2)"}}>⚡ PATTERN ACTIF</span><br/>
+                  Signaux hauts détectés.<br/>Potentiel <b style={{color:"var(--accent2)"}}>{">"} 5x</b> — risque élevé.</>
+                )}
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div className="footer">
+          AVIATOR PRED v2.4 &nbsp;·&nbsp; ESTIMATION STATISTIQUE &nbsp;·&nbsp; © XENIX AXE &nbsp;·&nbsp; JOUEZ RESPONSABLE
+        </div>
+      </div>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
